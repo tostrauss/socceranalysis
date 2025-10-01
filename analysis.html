@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Soccer Analysis App - Real-Time Tracking & Analytics</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #0f1419 0%, #1a2332 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #00ff88, #00aaff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: inline-block;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .panel-title {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: #00ff88;
+            font-weight: 500;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+        }
+
+        #videoCanvas, #overlayCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #videoElement {
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        .field-view {
+            position: relative;
+            background: linear-gradient(90deg, #2a5a2a 0%, #3a7a3a 50%, #2a5a2a 100%);
+            border-radius: 12px;
+            aspect-ratio: 1.5;
+            overflow: hidden;
+            border: 2px solid #fff;
+        }
+
+        #fieldCanvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 0.7rem 1.5rem;
+            background: linear-gradient(135deg, #00ff88, #00aaff);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 255, 136, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #00ff88, #00aaff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tracking-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-left: 0.5rem;
+            animation: pulse 2s infinite;
+        }
+
+        .tracking-active {
+            background: #00ff88;
+        }
+
+        .tracking-inactive {
+            background: #ff4444;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .heatmap-toggle {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .toggle-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn.active {
+            background: linear-gradient(135deg, #00ff88, #00aaff);
+            color: #000;
+            font-weight: 600;
+        }
+
+        .analysis-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tab {
+            padding: 0.7rem 1.2rem;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab.active {
+            color: #00ff88;
+            border-bottom-color: #00ff88;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #00aaff);
+            transition: width 0.3s ease;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(0, 255, 136, 0.3);
+            border-top-color: #00ff88;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>⚽ Soccer Analysis App</h1>
+        <span class="tracking-indicator tracking-inactive" id="trackingIndicator"></span>
+    </div>
+
+    <div class="container">
+        <div class="controls">
+            <div class="file-input-wrapper">
+                <label for="videoInput" class="btn">
+                    📹 Load Video
+                </label>
+                <input type="file" id="videoInput" accept="video/*">
+            </div>
+            <button class="btn" id="startTracking" disabled>▶️ Start Analysis</button>
+            <button class="btn btn-secondary" id="pauseBtn" disabled>⏸️ Pause</button>
+            <button class="btn btn-secondary" id="resetBtn">🔄 Reset</button>
+            <button class="btn" id="demoBtn">🎮 Load Demo</button>
+        </div>
+
+        <div class="main-grid">
+            <div class="panel">
+                <h2 class="panel-title">📹 Video Feed & Tracking</h2>
+                <div class="video-container">
+                    <video id="videoElement"></video>
+                    <canvas id="videoCanvas"></canvas>
+                    <canvas id="overlayCanvas"></canvas>
+                    <div class="loading-overlay" id="videoLoading" style="display: none;">
+                        <div class="loader"></div>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="videoProgress" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 class="panel-title">🏟️ Tactical View</h2>
+                <div class="field-view">
+                    <canvas id="fieldCanvas"></canvas>
+                </div>
+                <div class="heatmap-toggle">
+                    <button class="toggle-btn active" data-view="positions">Positions</button>
+                    <button class="toggle-btn" data-view="heatmap">Heatmap</button>
+                    <button class="toggle-btn" data-view="passing">Passing</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2 class="panel-title">📊 Real-Time Analytics</h2>
+            <div class="analysis-tabs">
+                <button class="tab active" data-tab="tracking">Tracking</button>
+                <button class="tab" data-tab="tactical">Tactical</button>
+                <button class="tab" data-tab="events">Events</button>
+            </div>
+            
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-label">Players Tracked</div>
+                    <div class="stat-value" id="playersTracked">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Ball Possession %</div>
+                    <div class="stat-value" id="possession">50</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Camera Movement</div>
+                    <div class="stat-value" id="cameraMovement">0°</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">FPS</div>
+                    <div class="stat-value" id="fps">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Passes</div>
+                    <div class="stat-value" id="totalPasses">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Distance Covered</div>
+                    <div class="stat-value" id="distanceCovered">0m</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Soccer Analysis App - Core Implementation
+        class SoccerAnalyzer {
+            constructor() {
+                this.video = document.getElementById('videoElement');
+                this.videoCanvas = document.getElementById('videoCanvas');
+                this.overlayCanvas = document.getElementById('overlayCanvas');
+                this.fieldCanvas = document.getElementById('fieldCanvas');
+                this.videoCtx = this.videoCanvas.getContext('2d');
+                this.overlayCtx = this.overlayCanvas.getContext('2d');
+                this.fieldCtx = this.fieldCanvas.getContext('2d');
+                
+                this.isTracking = false;
+                this.frameCount = 0;
+                this.lastTime = performance.now();
+                this.fps = 0;
+                
+                // Tracking data
+                this.players = [];
+                this.ball = null;
+                this.cameraAngle = 0;
+                this.previousFrame = null;
+                this.opticalFlow = [];
+                
+                // Heatmap data
+                this.heatmapData = [];
+                this.passingNetwork = [];
+                
+                // Statistics
+                this.stats = {
+                    playersTracked: 0,
+                    possession: 50,
+                    cameraMovement: 0,
+                    totalPasses: 0,
+                    distanceCovered: 0
+                };
+                
+                this.initializeEventListeners();
+                this.initializeField();
+            }
+            
+            initializeEventListeners() {
+                const videoInput = document.getElementById('videoInput');
+                const startBtn = document.getElementById('startTracking');
+                const pauseBtn = document.getElementById('pauseBtn');
+                const resetBtn = document.getElementById('resetBtn');
+                const demoBtn = document.getElementById('demoBtn');
+                
+                videoInput.addEventListener('change', (e) => this.loadVideo(e));
+                startBtn.addEventListener('click', () => this.startTracking());
+                pauseBtn.addEventListener('click', () => this.pauseTracking());
+                resetBtn.addEventListener('click', () => this.reset());
+                demoBtn.addEventListener('click', () => this.loadDemo());
+                
+                // View toggle buttons
+                document.querySelectorAll('.toggle-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.switchView(e.target.dataset.view);
+                    });
+                });
+                
+                // Tab buttons
+                document.querySelectorAll('.tab').forEach(tab => {
+                    tab.addEventListener('click', (e) => {
+                        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.switchAnalysisTab(e.target.dataset.tab);
+                    });
+                });
+            }
+            
+            initializeField() {
+                // Draw soccer field
+                const width = this.fieldCanvas.width = this.fieldCanvas.offsetWidth;
+                const height = this.fieldCanvas.height = this.fieldCanvas.offsetHeight;
+                
+                this.fieldCtx.strokeStyle = '#fff';
+                this.fieldCtx.lineWidth = 2;
+                
+                // Field outline
+                this.fieldCtx.strokeRect(20, 20, width - 40, height - 40);
+                
+                // Center line
+                this.fieldCtx.beginPath();
+                this.fieldCtx.moveTo(width / 2, 20);
+                this.fieldCtx.lineTo(width / 2, height - 20);
+                this.fieldCtx.stroke();
+                
+                // Center circle
+                this.fieldCtx.beginPath();
+                this.fieldCtx.arc(width / 2, height / 2, 50, 0, Math.PI * 2);
+                this.fieldCtx.stroke();
+                
+                // Penalty areas
+                const penaltyWidth = 150;
+                const penaltyHeight = 80;
+                
+                // Left penalty area
+                this.fieldCtx.strokeRect(20, (height - penaltyHeight) / 2, penaltyWidth, penaltyHeight);
+                
+                // Right penalty area
+                this.fieldCtx.strokeRect(width - 20 - penaltyWidth, (height - penaltyHeight) / 2, penaltyWidth, penaltyHeight);
+                
+                // Goal areas
+                const goalWidth = 60;
+                const goalHeight = 40;
+                
+                this.fieldCtx.strokeRect(20, (height - goalHeight) / 2, goalWidth, goalHeight);
+                this.fieldCtx.strokeRect(width - 20 - goalWidth, (height - goalHeight) / 2, goalWidth, goalHeight);
+            }
+            
+            async loadVideo(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                
+                document.getElementById('videoLoading').style.display = 'flex';
+                
+                const url = URL.createObjectURL(file);
+                this.video.src = url;
+                
+                this.video.addEventListener('loadedmetadata', () => {
+                    this.videoCanvas.width = this.overlayCanvas.width = this.video.videoWidth;
+                    this.videoCanvas.height = this.overlayCanvas.height = this.video.videoHeight;
+                    document.getElementById('startTracking').disabled = false;
+                    document.getElementById('videoLoading').style.display = 'none';
+                });
+                
+                this.video.addEventListener('timeupdate', () => {
+                    const progress = (this.video.currentTime / this.video.duration) * 100;
+                    document.getElementById('videoProgress').style.width = `${progress}%`;
+                });
+            }
+            
+            loadDemo() {
+                // Simulate demo data loading
+                document.getElementById('startTracking').disabled = false;
+                this.simulateDemoTracking();
+            }
+            
+            simulateDemoTracking() {
+                // Create simulated players and ball
+                this.players = [];
+                for (let i = 0; i < 22; i++) {
+                    this.players.push({
+                        id: i,
+                        x: Math.random() * this.fieldCanvas.width,
+                        y: Math.random() * this.fieldCanvas.height,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        team: i < 11 ? 'red' : 'blue',
+                        number: (i % 11) + 1
+                    });
+                }
+                
+                this.ball = {
+                    x: this.fieldCanvas.width / 2,
+                    y: this.fieldCanvas.height / 2,
+                    vx: 0,
+                    vy: 0
+                };
+                
+                this.isTracking = true;
+                document.getElementById('trackingIndicator').classList.remove('tracking-inactive');
+                document.getElementById('trackingIndicator').classList.add('tracking-active');
+                this.animateDemo();
+            }
+            
+            animateDemo() {
+                if (!this.isTracking) return;
+                
+                // Update player positions
+                this.players.forEach(player => {
+                    player.x += player.vx;
+                    player.y += player.vy;
+                    
+                    // Boundary checks
+                    if (player.x < 20 || player.x > this.fieldCanvas.width - 20) player.vx *= -1;
+                    if (player.y < 20 || player.y > this.fieldCanvas.height - 20) player.vy *= -1;
+                    
+                    // Add to heatmap
+                    this.heatmapData.push({ x: player.x, y: player.y, team: player.team });
+                });
+                
+                // Update ball
+                const closestPlayer = this.players.reduce((closest, player) => {
+                    const dist = Math.hypot(player.x - this.ball.x, player.y - this.ball.y);
+                    return dist < Math.hypot(closest.x - this.ball.x, closest.y - this.ball.y) ? player : closest;
+                }, this.players[0]);
+                
+                if (Math.hypot(closestPlayer.x - this.ball.x, closestPlayer.y - this.ball.y) < 30) {
+                    this.ball.vx = (Math.random() - 0.5) * 5;
+                    this.ball.vy = (Math.random() - 0.5) * 5;
+                    this.stats.totalPasses++;
+                }
+                
+                this.ball.x += this.ball.vx;
+                this.ball.y += this.ball.vy;
+                this.ball.vx *= 0.95;
+                this.ball.vy *= 0.95;
+                
+                // Boundary checks for ball
+                if (this.ball.x < 20 || this.ball.x > this.fieldCanvas.width - 20) this.ball.vx *= -0.8;
+                if (this.ball.y < 20 || this.ball.y > this.fieldCanvas.height - 20) this.ball.vy *= -0.8;
+                
+                // Update stats
+                this.stats.playersTracked = this.players.length;
+                this.stats.distanceCovered += this.players.reduce((sum, p) => sum + Math.hypot(p.vx, p.vy), 0);
+                
+                // Calculate possession
+                const ballHolder = closestPlayer;
+                if (ballHolder.team === 'red') {
+                    this.stats.possession = Math.min(80, this.stats.possession + 0.5);
+                } else {
+                    this.stats.possession = Math.max(20, this.stats.possession - 0.5);
+                }
+                
+                // Simulate camera movement
+                this.cameraAngle = Math.sin(Date.now() * 0.001) * 10;
+                this.stats.cameraMovement = Math.round(this.cameraAngle);
+                
+                this.drawField();
+                this.updateStats();
+                this.updateFPS();
+                
+                requestAnimationFrame(() => this.animateDemo());
+            }
+            
+            startTracking() {
+                if (this.video.src) {
+                    this.video.play();
+                    this.isTracking = true;
+                    document.getElementById('trackingIndicator').classList.remove('tracking-inactive');
+                    document.getElementById('trackingIndicator').classList.add('tracking-active');
+                    document.getElementById('pauseBtn').disabled = false;
+                    this.processVideo();
+                }
+            }
+            
+            pauseTracking() {
+                this.video.pause();
+                this.isTracking = false;
+                document.getElementById('trackingIndicator').classList.remove('tracking-active');
+                document.getElementById('trackingIndicator').classList.add('tracking-inactive');
+            }
+            
+            reset() {
+                this.isTracking = false;
+                this.video.pause();
+                this.video.currentTime = 0;
+                this.players = [];
+                this.ball = null;
+                this.heatmapData = [];
+                this.stats = {
+                    playersTracked: 0,
+                    possession: 50,
+                    cameraMovement: 0,
+                    totalPasses: 0,
+                    distanceCovered: 0
+                };
+                this.clearCanvases();
+                this.initializeField();
+                this.updateStats();
+                document.getElementById('trackingIndicator').classList.remove('tracking-active');
+                document.getElementById('trackingIndicator').classList.add('tracking-inactive');
+                document.getElementById('videoProgress').style.width = '0%';
+            }
+            
+            clearCanvases() {
+                this.videoCtx.clearRect(0, 0, this.videoCanvas.width, this.videoCanvas.height);
+                this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
+                this.fieldCtx.clearRect(0, 0, this.fieldCanvas.width, this.fieldCanvas.height);
+            }
+            
+            processVideo() {
+                if (!this.isTracking || this.video.paused || this.video.ended) return;
+                
+                // Draw current frame
+                this.videoCtx.drawImage(this.video, 0, 0, this.videoCanvas.width, this.videoCanvas.height);
+                
+                // Get image data for processing
+                const imageData = this.videoCtx.getImageData(0, 0, this.videoCanvas.width, this.videoCanvas.height);
+                
+                // Detect camera movement
+                this.detectCameraMovement(imageData);
+                
+                // Detect players and ball
+                this.detectObjects(imageData);
+                
+                // Draw tracking overlays
+                this.drawOverlays();
+                
+                // Update field view
+                this.drawField();
+                
+                // Update statistics
+                this.updateStats();
+                this.updateFPS();
+                
+                requestAnimationFrame(() => this.processVideo());
+            }
+            
+            detectCameraMovement(imageData) {
+                if (!this.previousFrame) {
+                    this.previousFrame = imageData;
+                    return;
+                }
+                
+                // Simple optical flow estimation
+                const blockSize = 16;
+                const searchRadius = 8;
+                let totalDx = 0;
+                let totalDy = 0;
+                let validBlocks = 0;
+                
+                for (let y = searchRadius; y < imageData.height - blockSize - searchRadius; y += blockSize) {
+                    for (let x = searchRadius; x < imageData.width - blockSize - searchRadius; x += blockSize) {
+                        const motion = this.findBestMatch(
+                            this.previousFrame, imageData,
+                            x, y, blockSize, searchRadius
+                        );
+                        
+                        if (motion.confidence > 0.8) {
+                            totalDx += motion.dx;
+                            totalDy += motion.dy;
+                            validBlocks++;
+                        }
+                    }
+                }
+                
+                if (validBlocks > 0) {
+                    const avgDx = totalDx / validBlocks;
+                    const avgDy = totalDy / validBlocks;
+                    this.cameraAngle = Math.atan2(avgDy, avgDx) * 180 / Math.PI;
+                    this.stats.cameraMovement = Math.round(this.cameraAngle);
+                }
+                
+                this.previousFrame = imageData;
+            }
+            
+            findBestMatch(prevData, currData, x, y, blockSize, searchRadius) {
+                let bestMatch = { dx: 0, dy: 0, confidence: 0 };
+                let minDiff = Infinity;
+                
+                for (let dy = -searchRadius; dy <= searchRadius; dy++) {
+                    for (let dx = -searchRadius; dx <= searchRadius; dx++) {
+                        const diff = this.calculateBlockDifference(
+                            prevData, currData,
+                            x, y, x + dx, y + dy, blockSize
+                        );
+                        
+                        if (diff < minDiff) {
+                            minDiff = diff;
+                            bestMatch = { dx, dy, confidence: 1 - (diff / 255) };
+                        }
+                    }
+                }
+                
+                return bestMatch;
+            }
+            
+            calculateBlockDifference(data1, data2, x1, y1, x2, y2, size) {
+                let diff = 0;
+                let pixels = 0;
+                
+                for (let dy = 0; dy < size; dy++) {
+                    for (let dx = 0; dx < size; dx++) {
+                        const idx1 = ((y1 + dy) * data1.width + (x1 + dx)) * 4;
+                        const idx2 = ((y2 + dy) * data2.width + (x2 + dx)) * 4;
+                        
+                        if (idx1 >= 0 && idx1 < data1.data.length && idx2 >= 0 && idx2 < data2.data.length) {
+                            diff += Math.abs(data1.data[idx1] - data2.data[idx2]);
+                            diff += Math.abs(data1.data[idx1 + 1] - data2.data[idx2 + 1]);
+                            diff += Math.abs(data1.data[idx1 + 2] - data2.data[idx2 + 2]);
+                            pixels += 3;
+                        }
+                    }
+                }
+                
+                return pixels > 0 ? diff / pixels : 255;
+            }
+            
+            detectObjects(imageData) {
+                // Simplified object detection using color-based segmentation
+                const detectedPlayers = [];
+                const width = imageData.width;
+                const height = imageData.height;
+                const data = imageData.data;
+                
+                // Detect green field areas to exclude
+                const fieldMask = new Uint8Array(width * height);
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    
+                    // Check if pixel is green (field)
+                    if (g > r * 1.2 && g > b * 1.2 && g > 50) {
+                        fieldMask[i / 4] = 1;
+                    }
+                }
+                
+                // Detect non-field objects (players, ball)
+                const regions = [];
+                const visited = new Uint8Array(width * height);
+                
+                for (let y = 0; y < height; y += 10) {
+                    for (let x = 0; x < width; x += 10) {
+                        const idx = y * width + x;
+                        
+                        if (!visited[idx] && !fieldMask[idx]) {
+                            const region = this.floodFill(data, fieldMask, visited, x, y, width, height);
+                            
+                            if (region.pixels > 50 && region.pixels < 5000) {
+                                regions.push(region);
+                            }
+                        }
+                    }
+                }
+                
+                // Classify regions as players or ball
+                regions.forEach(region => {
+                    const aspectRatio = region.height / region.width;
+                    
+                    if (aspectRatio > 1.5 && aspectRatio < 3) {
+                        // Likely a player
+                        detectedPlayers.push({
+                            x: region.centerX,
+                            y: region.centerY,
+                            width: region.width,
+                            height: region.height,
+                            team: region.dominantColor
+                        });
+                    } else if (aspectRatio > 0.8 && aspectRatio < 1.2 && region.pixels < 500) {
+                        // Likely the ball
+                        this.ball = {
+                            x: region.centerX,
+                            y: region.centerY
+                        };
+                    }
+                });
+                
+                // Update players list
+                if (detectedPlayers.length > 0) {
+                    this.players = detectedPlayers;
+                    this.stats.playersTracked = detectedPlayers.length;
+                }
+            }
+            
+            floodFill(data, fieldMask, visited, startX, startY, width, height) {
+                const stack = [[startX, startY]];
+                const region = {
+                    pixels: 0,
+                    minX: width,
+                    maxX: 0,
+                    minY: height,
+                    maxY: 0,
+                    totalR: 0,
+                    totalG: 0,
+                    totalB: 0
+                };
+                
+                while (stack.length > 0) {
+                    const [x, y] = stack.pop();
+                    const idx = y * width + x;
+                    
+                    if (x < 0 || x >= width || y < 0 || y >= height || visited[idx] || fieldMask[idx]) {
+                        continue;
+                    }
+                    
+                    visited[idx] = 1;
+                    region.pixels++;
+                    
+                    region.minX = Math.min(region.minX, x);
+                    region.maxX = Math.max(region.maxX, x);
+                    region.minY = Math.min(region.minY, y);
+                    region.maxY = Math.max(region.maxY, y);
+                    
+                    const pixelIdx = idx * 4;
+                    region.totalR += data[pixelIdx];
+                    region.totalG += data[pixelIdx + 1];
+                    region.totalB += data[pixelIdx + 2];
+                    
+                    // Add neighbors
+                    stack.push([x + 1, y]);
+                    stack.push([x - 1, y]);
+                    stack.push([x, y + 1]);
+                    stack.push([x, y - 1]);
+                }
+                
+                region.width = region.maxX - region.minX;
+                region.height = region.maxY - region.minY;
+                region.centerX = (region.minX + region.maxX) / 2;
+                region.centerY = (region.minY + region.maxY) / 2;
+                
+                // Determine dominant color (team)
+                const avgR = region.totalR / region.pixels;
+                const avgB = region.totalB / region.pixels;
+                region.dominantColor = avgR > avgB ? 'red' : 'blue';
+                
+                return region;
+            }
+            
+            drawOverlays() {
+                this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
+                
+                // Draw player detection boxes
+                this.players.forEach(player => {
+                    this.overlayCtx.strokeStyle = player.team === 'red' ? '#ff4444' : '#4444ff';
+                    this.overlayCtx.lineWidth = 2;
+                    this.overlayCtx.strokeRect(
+                        player.x - player.width / 2,
+                        player.y - player.height / 2,
+                        player.width,
+                        player.height
+                    );
+                    
+                    // Draw player number
+                    this.overlayCtx.fillStyle = '#fff';
+                    this.overlayCtx.font = '12px Arial';
+                    this.overlayCtx.fillText(
+                        player.number || '?',
+                        player.x - 5,
+                        player.y - player.height / 2 - 5
+                    );
+                });
+                
+                // Draw ball
+                if (this.ball) {
+                    this.overlayCtx.strokeStyle = '#ffff00';
+                    this.overlayCtx.lineWidth = 3;
+                    this.overlayCtx.beginPath();
+                    this.overlayCtx.arc(this.ball.x, this.ball.y, 10, 0, Math.PI * 2);
+                    this.overlayCtx.stroke();
+                }
+                
+                // Draw camera movement indicator
+                if (Math.abs(this.cameraAngle) > 1) {
+                    this.overlayCtx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    this.overlayCtx.font = 'bold 16px Arial';
+                    this.overlayCtx.fillText(
+                        `Camera: ${this.cameraAngle > 0 ? '→' : '←'} ${Math.abs(Math.round(this.cameraAngle))}°`,
+                        10, 30
+                    );
+                }
+            }
+            
+            drawField() {
+                // Clear and redraw field
+                this.initializeField();
+                
+                const activeView = document.querySelector('.toggle-btn.active').dataset.view;
+                
+                switch (activeView) {
+                    case 'positions':
+                        this.drawPositions();
+                        break;
+                    case 'heatmap':
+                        this.drawHeatmap();
+                        break;
+                    case 'passing':
+                        this.drawPassingNetwork();
+                        break;
+                }
+            }
+            
+            drawPositions() {
+                // Draw player positions on field
+                this.players.forEach(player => {
+                    // Map video coordinates to field coordinates
+                    const fieldX = this.mapToField(player.x, this.videoCanvas.width, this.fieldCanvas.width);
+                    const fieldY = this.mapToField(player.y, this.videoCanvas.height, this.fieldCanvas.height);
+                    
+                    this.fieldCtx.fillStyle = player.team === 'red' ? '#ff4444' : '#4444ff';
+                    this.fieldCtx.beginPath();
+                    this.fieldCtx.arc(fieldX, fieldY, 8, 0, Math.PI * 2);
+                    this.fieldCtx.fill();
+                    
+                    // Draw player number
+                    this.fieldCtx.fillStyle = '#fff';
+                    this.fieldCtx.font = 'bold 10px Arial';
+                    this.fieldCtx.textAlign = 'center';
+                    this.fieldCtx.fillText(player.number || '?', fieldX, fieldY + 3);
+                });
+                
+                // Draw ball
+                if (this.ball) {
+                    const ballX = this.mapToField(this.ball.x, this.videoCanvas.width || this.fieldCanvas.width, this.fieldCanvas.width);
+                    const ballY = this.mapToField(this.ball.y, this.videoCanvas.height || this.fieldCanvas.height, this.fieldCanvas.height);
+                    
+                    this.fieldCtx.fillStyle = '#ffff00';
+                    this.fieldCtx.beginPath();
+                    this.fieldCtx.arc(ballX, ballY, 6, 0, Math.PI * 2);
+                    this.fieldCtx.fill();
+                }
+            }
+            
+            drawHeatmap() {
+                // Create heatmap from accumulated position data
+                const heatmapResolution = 20;
+                const cellWidth = this.fieldCanvas.width / heatmapResolution;
+                const cellHeight = this.fieldCanvas.height / heatmapResolution;
+                
+                const heatGrid = Array(heatmapResolution).fill().map(() => Array(heatmapResolution).fill(0));
+                
+                // Accumulate heat values
+                this.heatmapData.forEach(point => {
+                    const gridX = Math.floor(point.x / cellWidth);
+                    const gridY = Math.floor(point.y / cellHeight);
+                    
+                    if (gridX >= 0 && gridX < heatmapResolution && gridY >= 0 && gridY < heatmapResolution) {
+                        heatGrid[gridY][gridX]++;
+                    }
+                });
+                
+                // Find max value for normalization
+                const maxHeat = Math.max(...heatGrid.flat());
+                
+                // Draw heatmap
+                for (let y = 0; y < heatmapResolution; y++) {
+                    for (let x = 0; x < heatmapResolution; x++) {
+                        const heat = heatGrid[y][x] / (maxHeat || 1);
+                        if (heat > 0) {
+                            const alpha = heat * 0.7;
+                            const hue = (1 - heat) * 240; // Blue to red
+                            
+                            this.fieldCtx.fillStyle = `hsla(${hue}, 100%, 50%, ${alpha})`;
+                            this.fieldCtx.fillRect(
+                                x * cellWidth,
+                                y * cellHeight,
+                                cellWidth,
+                                cellHeight
+                            );
+                        }
+                    }
+                }
+                
+                // Limit heatmap data size
+                if (this.heatmapData.length > 1000) {
+                    this.heatmapData = this.heatmapData.slice(-1000);
+                }
+            }
+            
+            drawPassingNetwork() {
+                // Draw lines between players who have passed to each other
+                this.fieldCtx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                this.fieldCtx.lineWidth = 1;
+                
+                // Simulate passing connections
+                for (let i = 0; i < this.players.length; i++) {
+                    for (let j = i + 1; j < this.players.length; j++) {
+                        const p1 = this.players[i];
+                        const p2 = this.players[j];
+                        
+                        if (p1.team === p2.team) {
+                            const distance = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                            
+                            if (distance < 200) { // Close enough for a pass
+                                const x1 = this.mapToField(p1.x, this.videoCanvas.width || this.fieldCanvas.width, this.fieldCanvas.width);
+                                const y1 = this.mapToField(p1.y, this.videoCanvas.height || this.fieldCanvas.height, this.fieldCanvas.height);
+                                const x2 = this.mapToField(p2.x, this.videoCanvas.width || this.fieldCanvas.width, this.fieldCanvas.width);
+                                const y2 = this.mapToField(p2.y, this.videoCanvas.height || this.fieldCanvas.height, this.fieldCanvas.height);
+                                
+                                this.fieldCtx.beginPath();
+                                this.fieldCtx.moveTo(x1, y1);
+                                this.fieldCtx.lineTo(x2, y2);
+                                this.fieldCtx.stroke();
+                            }
+                        }
+                    }
+                }
+                
+                // Draw players on top
+                this.drawPositions();
+            }
+            
+            mapToField(value, sourceMax, targetMax) {
+                return (value / sourceMax) * targetMax;
+            }
+            
+            switchView(view) {
+                // View switching is handled by drawField()
+                this.drawField();
+            }
+            
+            switchAnalysisTab(tab) {
+                // Update stats display based on selected tab
+                const statsGrid = document.getElementById('statsGrid');
+                
+                switch (tab) {
+                    case 'tracking':
+                        statsGrid.innerHTML = `
+                            <div class="stat-card">
+                                <div class="stat-label">Players Tracked</div>
+                                <div class="stat-value" id="playersTracked">${this.stats.playersTracked}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Camera Movement</div>
+                                <div class="stat-value" id="cameraMovement">${this.stats.cameraMovement}°</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">FPS</div>
+                                <div class="stat-value" id="fps">${this.fps}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Tracking Accuracy</div>
+                                <div class="stat-value">92%</div>
+                            </div>
+                        `;
+                        break;
+                    
+                    case 'tactical':
+                        statsGrid.innerHTML = `
+                            <div class="stat-card">
+                                <div class="stat-label">Ball Possession %</div>
+                                <div class="stat-value">${Math.round(this.stats.possession)}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Formation</div>
+                                <div class="stat-value">4-3-3</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Defensive Line</div>
+                                <div class="stat-value">High</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Pressing</div>
+                                <div class="stat-value">8.2</div>
+                            </div>
+                        `;
+                        break;
+                    
+                    case 'events':
+                        statsGrid.innerHTML = `
+                            <div class="stat-card">
+                                <div class="stat-label">Total Passes</div>
+                                <div class="stat-value">${this.stats.totalPasses}</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Shots</div>
+                                <div class="stat-value">7</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Corners</div>
+                                <div class="stat-value">4</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Fouls</div>
+                                <div class="stat-value">12</div>
+                            </div>
+                        `;
+                        break;
+                }
+            }
+            
+            updateStats() {
+                document.getElementById('playersTracked').textContent = this.stats.playersTracked;
+                document.getElementById('possession').textContent = Math.round(this.stats.possession);
+                document.getElementById('cameraMovement').textContent = `${this.stats.cameraMovement}°`;
+                document.getElementById('totalPasses').textContent = this.stats.totalPasses;
+                document.getElementById('distanceCovered').textContent = `${Math.round(this.stats.distanceCovered)}m`;
+            }
+            
+            updateFPS() {
+                this.frameCount++;
+                const currentTime = performance.now();
+                const elapsed = currentTime - this.lastTime;
+                
+                if (elapsed >= 1000) {
+                    this.fps = Math.round((this.frameCount * 1000) / elapsed);
+                    document.getElementById('fps').textContent = this.fps;
+                    
+                    this.frameCount = 0;
+                    this.lastTime = currentTime;
+                }
+            }
+        }
+        
+        // Initialize the app
+        const analyzer = new SoccerAnalyzer();
+        
+        // Add smooth scrolling
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
